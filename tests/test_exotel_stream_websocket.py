@@ -317,3 +317,109 @@ def test_agentstream_routes_final_urgent_transcript_through_coordinator(monkeypa
     assert stream_route.call_service.get("call-live-routing").state.value == "CALL_ENDED"
     assert fake_transport.closed
     assert escalation_actions == [("takeover", "call-live-routing", "+911234567890")]
+
+
+@pytest.mark.parametrize("raw_payload", ["[]", json.dumps({"event": "start", "start": "bad"})])
+def test_agentstream_closes_with_1003_on_malformed_json_shape(raw_payload: str) -> None:
+    stream_route.adapter = ExotelStreamAdapter("key", "token")
+
+    client = TestClient(app)
+    with client.websocket_connect(
+        "/api/ws/exotel/agentstream",
+        headers={"Authorization": auth_header("key", "token")},
+    ) as websocket:
+        websocket.send_text(raw_payload)
+        with pytest.raises(WebSocketDisconnect) as exc_info:
+            websocket.receive_text()
+    assert exc_info.value.code == 1003
+
+
+def test_agentstream_stops_sending_utterances_after_reader_failure_and_survives_close_error(
+    monkeypatch,
+) -> None:
+    stream_route.adapter = ExotelStreamAdapter("key", "token")
+    monkeypatch.setattr(stream_route.settings, "openai_api_key", "test-key")
+    monkeypatch.setattr(stream_route.settings, "human_phone_number", "")
+
+    class FailingRealtimeTransport:
+        def __init__(self) -> None:
+            self.sent: list[str] = []
+            self.close_attempted = False
+
+        async def send(self, payload: str) -> None:
+            self.sent.append(payload)
+
+        async def receive(self) -> str:
+            return json.dumps({"type": "error", "error": {"message": "provider down"}})
+
+        async def close(self) -> None:
+            self.close_attempted = True
+            raise OSError("socket already reset")
+
+    fake_transport = FailingRealtimeTransport()
+
+    class FakeTransportFactory:
+        @classmethod
+        async def connect(cls, api_key: str):
+            return fake_transport
+
+    class AlwaysEmitUtteranceBuffer:
+        def process(self, frame, vad_result):
+            return AudioUtterance(
+                frame.stream_sid,
+                (frame,),
+                frame.timestamp_ms,
+                (frame.timestamp_ms or 0) + 20,
+            )
+
+    monkeypatch.setattr(
+        stream_route,
+        "OpenAIRealtimeTranscriptionTransport",
+        FakeTransportFactory,
+    )
+    monkeypatch.setattr(stream_route, "UtteranceBuffer", AlwaysEmitUtteranceBuffer)
+
+    client = TestClient(app)
+    with client.websocket_connect(
+        "/api/ws/exotel/agentstream",
+        headers={"Authorization": auth_header("key", "token")},
+    ) as websocket:
+        websocket.send_text(
+            json.dumps(
+                {
+                    "event": "start",
+                    "start": {
+                        "stream_sid": "stream-fail-reader",
+                        "call_sid": "call-fail-reader",
+                        "from": "+919999999999",
+                        "to": "+911111111111",
+                        "media_format": {"encoding": "base64", "sample_rate": 8000},
+                    },
+                }
+            )
+        )
+        time.sleep(0.05)
+        websocket.send_text(
+            json.dumps(
+                {
+                    "event": "media",
+                    "stream_sid": "stream-fail-reader",
+                    "sequence_number": "1",
+                    "media": {"chunk": "1", "timestamp": "0", "payload": "AQI="},
+                }
+            )
+        )
+        websocket.send_text(
+            json.dumps(
+                {
+                    "event": "stop",
+                    "stream_sid": "stream-fail-reader",
+                    "call_sid": "call-fail-reader",
+                    "stop": {"reason": "hangup"},
+                }
+            )
+        )
+
+    assert fake_transport.sent == []
+    assert fake_transport.close_attempted
+    assert stream_route.call_service.get("call-fail-reader").state.value == "CALL_ENDED"

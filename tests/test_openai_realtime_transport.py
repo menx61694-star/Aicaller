@@ -117,3 +117,23 @@ async def test_malformed_provider_handshake_closes_socket(monkeypatch) -> None:
         await OpenAIRealtimeTranscriptionTransport.connect("key")
 
     assert socket.closed
+
+
+@pytest.mark.asyncio
+async def test_close_error_does_not_mask_initialization_error(monkeypatch) -> None:
+    class FailingCloseSocket(FakeSocket):
+        async def close(self) -> None:
+            self.closed = True
+            raise OSError("reset by peer")
+
+    socket = FailingCloseSocket(["not-json"])
+
+    async def fake_connect(uri: str, **kwargs):
+        return socket
+
+    monkeypatch.setattr(realtime_transport, "connect", fake_connect)
+
+    with pytest.raises(OpenAIRealtimeTransportError, match="invalid JSON"):
+        await OpenAIRealtimeTranscriptionTransport.connect("key")
+
+    assert socket.closed

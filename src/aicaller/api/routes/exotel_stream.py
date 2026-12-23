@@ -34,20 +34,19 @@ from aicaller.audio.utterance import UtteranceBuffer
 from aicaller.audio.vad import EnergyVAD, VADConfig
 from aicaller.config import settings
 from aicaller.domain.call import CallState
-from aicaller.services.call_repository import InMemoryCallRepository
-from aicaller.services.call_service import CallService
 from aicaller.services.intent_call_coordinator import IntentCallCoordinator
 from aicaller.services.realtime_call_worker import (
     RealtimeCallWorker,
     RealtimeCallWorkerError,
 )
 from aicaller.services.realtime_intent_event_handler import RealtimeIntentEventHandler
+from aicaller.services.runtime import shared_call_service
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["telephony"])
 adapter = ExotelStreamAdapter(settings.exotel_api_key, settings.exotel_api_token)
-call_service = CallService(InMemoryCallRepository())
+call_service = shared_call_service
 
 
 async def flush_outbound_audio(
@@ -72,13 +71,24 @@ async def flush_outbound_audio(
     return sent
 
 
-async def consume_realtime_events(worker: RealtimeCallWorker, call_id: str) -> None:
+async def _safe_close(websocket: WebSocket, *, code: int, reason: str) -> None:
+    with suppress(WebSocketDisconnect, RuntimeError):
+        await websocket.close(code=code, reason=reason)
+
+
+async def consume_realtime_events(
+    worker: RealtimeCallWorker,
+    call_id: str,
+    on_failure: asyncio.Event | None = None,
+) -> None:
     """Read provider events until disconnect/error and log routing outcomes."""
     while True:
         try:
             result = await worker.receive_and_route()
         except RealtimeCallWorkerError:
             logger.exception("realtime transcription worker stopped", extra={"call_id": call_id})
+            if on_failure is not None:
+                on_failure.set()
             return
         if result is None:
             continue
@@ -100,7 +110,7 @@ async def consume_realtime_events(worker: RealtimeCallWorker, call_id: str) -> N
 async def exotel_agentstream(websocket: WebSocket) -> None:
     headers = {key.lower(): value for key, value in websocket.headers.items()}
     if not adapter.verify_request(headers):
-        await websocket.close(code=1008, reason="invalid telephony authentication")
+        await _safe_close(websocket, code=1008, reason="invalid telephony authentication")
         return
 
     await websocket.accept()
@@ -109,6 +119,7 @@ async def exotel_agentstream(websocket: WebSocket) -> None:
     realtime_transport: OpenAIRealtimeTranscriptionTransport | None = None
     realtime_reader_task: asyncio.Task[None] | None = None
     realtime_worker: RealtimeCallWorker | None = None
+    realtime_failed = asyncio.Event()
 
     # All audio and AI state is scoped to this WebSocket/call.
     outbound_pipeline = OutboundAudioPipeline()
@@ -211,7 +222,11 @@ async def exotel_agentstream(websocket: WebSocket) -> None:
                         call_service.transition(provider_call_id, CallState.AI_ANSWERING)
                         call_service.transition(provider_call_id, CallState.AI_CALL)
                     realtime_reader_task = asyncio.create_task(
-                        consume_realtime_events(realtime_worker, provider_call_id)
+                        consume_realtime_events(
+                            realtime_worker,
+                            provider_call_id,
+                            on_failure=realtime_failed,
+                        )
                     )
 
             elif event.event_type is ExotelStreamEventType.MEDIA:
@@ -259,7 +274,11 @@ async def exotel_agentstream(websocket: WebSocket) -> None:
                     normalized_level_frame = agc.process(denoised_frame)
                     vad_result = vad.process(normalized_level_frame)
                     utterance = utterance_buffer.process(normalized_level_frame, vad_result)
-                    if utterance is not None and realtime_worker is not None:
+                    if (
+                        utterance is not None
+                        and realtime_worker is not None
+                        and not realtime_failed.is_set()
+                    ):
                         await realtime_worker.send_utterance(utterance)
 
             elif event.event_type is ExotelStreamEventType.DTMF:
@@ -285,12 +304,12 @@ async def exotel_agentstream(websocket: WebSocket) -> None:
         return
     except OpenAIRealtimeTransportError:
         logger.exception("could not initialize OpenAI realtime transcription")
-        await websocket.close(code=1011, reason="AI realtime initialization failed")
+        await _safe_close(websocket, code=1011, reason="AI realtime initialization failed")
     except RealtimeCallWorkerError:
         logger.exception("OpenAI realtime call worker failed")
-        await websocket.close(code=1011, reason="AI realtime worker failed")
-    except (ValueError, UnicodeDecodeError):
-        await websocket.close(code=1003, reason="invalid AgentStream event")
+        await _safe_close(websocket, code=1011, reason="AI realtime worker failed")
+    except (ValueError, TypeError, UnicodeDecodeError):
+        await _safe_close(websocket, code=1003, reason="invalid AgentStream event")
     finally:
         # A provider STOP or WebSocket disconnect ends this call's active
         # lifecycle. Do not leave in-memory sessions stuck in RINGING/AI_CALL.
@@ -312,4 +331,10 @@ async def exotel_agentstream(websocket: WebSocket) -> None:
             with suppress(asyncio.CancelledError):
                 await realtime_reader_task
         if realtime_transport is not None:
-            await realtime_transport.close()
+            try:
+                await realtime_transport.close()
+            except (OSError, RuntimeError):
+                logger.exception(
+                    "could not close OpenAI realtime transport cleanly",
+                    extra={"call_id": provider_call_id},
+                )

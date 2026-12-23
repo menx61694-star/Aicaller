@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Sequence
+from contextlib import suppress
 from typing import Any
 from urllib.parse import quote
 
@@ -83,7 +84,8 @@ class OpenAIRealtimeTranscriptionTransport:
                 )
                 await transport._wait_for_event("session.updated")
         except Exception as exc:
-            await transport.close()
+            with suppress(OSError, RuntimeError):
+                await transport.close()
             if isinstance(exc, OpenAIRealtimeTransportError):
                 raise
             raise OpenAIRealtimeTransportError(
