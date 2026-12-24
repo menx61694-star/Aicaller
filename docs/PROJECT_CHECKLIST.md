@@ -179,14 +179,14 @@
 - [ ] Phase 9 completion audit — `docs/PHASE_9_PROGRESS_AUDIT.md` created; push/CI, PostgreSQL persistence, and live call wiring remain pending
 
 ## Phase 10 — IVR / Spam / Voicemail
-- [ ] Human detection
-- [ ] IVR detection
-- [ ] DTMF detection — AgentStream DTMF event is now parsed and validated at the transport boundary; IVR behavior is not implemented
-- [ ] Voicemail detection
-- [ ] Automated caller handling
-- [ ] Configurable actions
-- [ ] Phase 10 tests
-- [ ] Phase 10 completion audit
+- [x] Human detection — `AutomatedCallerDetector` returns `CallerKind.HUMAN` when speech has no automated markers; live audio evaluation pending
+- [x] IVR detection — Hindi/English IVR menu phrases, `press`/`dial` patterns, and DTMF signals classified deterministically (pending push/CI)
+- [x] DTMF detection — `DTMFTracker` validates and records `0-9`/`*`/`#`/`A-D` per AgentStream call; invalid digits close with code `1003`; outbound DTMF sending pending
+- [x] Voicemail detection — Hindi/English voicemail prompt phrases classified deterministically with configurable threshold; live beep/audio detection pending
+- [x] Automated caller handling — `AutomatedCallerDetector` reuses `CallerClassifier` spam scoring while preserving urgency/human-request precedence
+- [x] Configurable actions — `AutomatedCallerPolicy` maps each `CallerKind` to an `AutomatedCallerAction` with non-destructive defaults
+- [x] Phase 10 tests — `tests/test_automated_caller.py` passes locally (317 total passed, Ruff clean; pending push/CI)
+- [ ] Phase 10 completion audit — `docs/PHASE_10_PROGRESS_AUDIT.md` created; push/CI and live telephony verification remain pending
 
 ## Phase 11 — Security & Privacy
 - [ ] TLS/HTTPS

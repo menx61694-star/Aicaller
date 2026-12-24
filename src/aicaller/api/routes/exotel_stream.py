@@ -12,6 +12,7 @@ from aicaller.adapters.telephony.exotel_stream import (
     ExotelStreamAdapter,
     ExotelStreamEventType,
 )
+from aicaller.ai.automated_caller import DTMFTracker
 from aicaller.ai.intent_routing_service import IntentRoutingService
 from aicaller.ai.openai_realtime_transport import (
     OpenAIRealtimeTranscriptionTransport,
@@ -156,6 +157,7 @@ async def exotel_agentstream(websocket: WebSocket) -> None:
     noise_suppressor = AdaptiveNoiseSuppressor(NoiseSuppressionConfig())
     agc = AutomaticGainController(AGCConfig())
     utterance_buffer = UtteranceBuffer()
+    dtmf_tracker = DTMFTracker()
 
     try:
         while True:
@@ -327,6 +329,11 @@ async def exotel_agentstream(websocket: WebSocket) -> None:
                     and event.dtmf.provider_call_id != provider_call_id
                 ):
                     raise ValueError("AgentStream DTMF call id mismatch")
+                dtmf_tracker.record(event.dtmf.digit)
+                logger.info(
+                    "agentstream dtmf received",
+                    extra={"call_id": provider_call_id, "dtmf_count": len(dtmf_tracker.digits)},
+                )
 
             elif event.event_type is ExotelStreamEventType.STOP:
                 assert event.stop is not None
