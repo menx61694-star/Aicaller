@@ -167,16 +167,16 @@
 - [ ] Phase 8 completion audit — `docs/PHASE_8_PROGRESS_AUDIT.md` created; push/CI, dashboard auth (Phase 11), and live browser/provider verification remain pending
 
 ## Phase 9 — Identity & Memory
-- [ ] Contact resolution
-- [ ] Local contact privacy boundary
-- [ ] Known/unknown classification
-- [ ] Short-term conversation memory
-- [ ] Memory expiry
-- [ ] Caller history
-- [ ] Previous intent
-- [ ] Previous interaction metadata
-- [ ] Phase 9 tests
-- [ ] Phase 9 completion audit
+- [x] Contact resolution — `normalize_phone_number` (India `+91` / E.164) and `CallerIdentityResolver` implemented and locally tested (pending push/CI)
+- [x] Local contact privacy boundary — `LocalContactBook.export_external` blocks unapproved exports unless `allow_external_export=True`; DB encryption/audit pending Phase 11
+- [x] Known/unknown classification — `CallerIdentityStatus` classifies `KNOWN`, `UNKNOWN`, and `ANONYMOUS` callers deterministically
+- [x] Short-term conversation memory — `ShortTermMemoryStore` provides bounded per-call key/value memory
+- [x] Memory expiry — automatic TTL pruning on read/write plus `purge_expired()` and `clear_call()`
+- [x] Caller history — `CallerHistoryStore` retains bounded newest-first caller records with retention pruning and `delete_caller()`
+- [x] Previous intent — `CallerHistoryStore.previous_intent()` and `ResolvedCaller.previous_intent` expose the latest prior `CallIntent`
+- [x] Previous interaction metadata — `CallerInteractionMetadata` records call ID, intent, outcome, timestamp, duration, and optional summary
+- [x] Phase 9 tests — `tests/test_identity_memory.py` passes locally (304 total passed, Ruff clean; pending push/CI)
+- [ ] Phase 9 completion audit — `docs/PHASE_9_PROGRESS_AUDIT.md` created; push/CI, PostgreSQL persistence, and live call wiring remain pending
 
 ## Phase 10 — IVR / Spam / Voicemail
 - [ ] Human detection
