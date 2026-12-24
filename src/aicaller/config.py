@@ -61,6 +61,7 @@ class Settings(BaseSettings):
     ai_provider: str = "openai"
     openai_api_key: str = ""
     human_phone_number: str = ""
+    dashboard_auth_secret: str = ""
     webhook_ack_timeout_seconds: float = 2.0
     human_ring_seconds: float = 7.0
     ai_answer_timeout_seconds: float = 3.0

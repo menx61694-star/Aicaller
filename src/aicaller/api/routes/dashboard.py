@@ -4,11 +4,17 @@ import asyncio
 from contextlib import suppress
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from aicaller.config import settings
 from aicaller.domain.call import CallState
+from aicaller.security.controls import (
+    AuthenticationError,
+    AuthorizationError,
+    SessionTokenService,
+)
 from aicaller.services.call_service import InvalidCallTransition
 from aicaller.services.live_dashboard import (
     ConnectionState,
@@ -25,8 +31,47 @@ router = APIRouter(tags=["dashboard"])
 call_service = shared_call_service
 registry = live_dashboard_registry
 _coach_sessions: dict[str, WhisperCoachSession] = {}
+token_service: SessionTokenService | None = None
 
 _DASHBOARD_HTML = Path(__file__).resolve().parent.parent / "static" / "dashboard.html"
+
+
+def _auth_required() -> bool:
+    return bool(settings.dashboard_auth_secret.strip()) or (
+        settings.app_env.strip().lower() == "production"
+    )
+
+
+def _get_token_service() -> SessionTokenService:
+    if token_service is not None:
+        return token_service
+    if not settings.dashboard_auth_secret.strip():
+        raise AuthenticationError("dashboard auth secret is not configured")
+    return SessionTokenService(settings.dashboard_auth_secret)
+
+
+def _extract_bearer(authorization: str) -> str:
+    if not authorization.startswith("Bearer "):
+        raise AuthenticationError("missing bearer token")
+    return authorization[7:].strip()
+
+
+def _authorize_headers(headers: dict[str, str], permission: str) -> None:
+    if not _auth_required():
+        return
+    service = _get_token_service()
+    session = service.verify(_extract_bearer(headers.get("authorization", "")))
+    session.require(permission)
+
+
+def _authorize_http(request: Request, permission: str) -> None:
+    headers = {k.lower(): v for k, v in request.headers.items()}
+    try:
+        _authorize_headers(headers, permission)
+    except AuthenticationError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    except AuthorizationError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
 
 
 class WhisperControlRequest(BaseModel):
@@ -53,12 +98,14 @@ def dashboard_ui() -> FileResponse:
 
 
 @router.get("/api/dashboard/calls")
-def list_dashboard_calls() -> dict[str, object]:
+def list_dashboard_calls(request: Request) -> dict[str, object]:
+    _authorize_http(request, "calls:read")
     return registry.snapshot_payload()
 
 
 @router.get("/api/dashboard/calls/{call_id}")
-def get_dashboard_call(call_id: str) -> dict[str, object]:
+def get_dashboard_call(call_id: str, request: Request) -> dict[str, object]:
+    _authorize_http(request, "calls:read")
     view = registry.get_call(call_id)
     if view is None:
         raise HTTPException(status_code=404, detail="call not found")
@@ -66,7 +113,8 @@ def get_dashboard_call(call_id: str) -> dict[str, object]:
 
 
 @router.post("/api/dashboard/calls/{call_id}/takeover")
-def request_dashboard_takeover(call_id: str) -> dict[str, object]:
+def request_dashboard_takeover(call_id: str, request: Request) -> dict[str, object]:
+    _authorize_http(request, "calls:control")
     session = call_service.get(call_id)
     if session is None:
         raise HTTPException(status_code=404, detail="call not found")
@@ -89,7 +137,9 @@ def request_dashboard_takeover(call_id: str) -> dict[str, object]:
 def update_dashboard_whisper(
     call_id: str,
     body: WhisperControlRequest,
+    request: Request,
 ) -> dict[str, object]:
+    _authorize_http(request, "coach:use")
     session = call_service.get(call_id)
     if session is None:
         raise HTTPException(status_code=404, detail="call not found")
@@ -124,7 +174,8 @@ def update_dashboard_whisper(
 
 
 @router.post("/api/dashboard/calls/{call_id}/end")
-def end_dashboard_call(call_id: str) -> dict[str, object]:
+def end_dashboard_call(call_id: str, request: Request) -> dict[str, object]:
+    _authorize_http(request, "calls:end")
     session = call_service.get(call_id)
     if session is None:
         raise HTTPException(status_code=404, detail="call not found")
@@ -157,6 +208,13 @@ def end_dashboard_call(call_id: str) -> dict[str, object]:
 
 @router.websocket("/api/dashboard/ws")
 async def dashboard_websocket(websocket: WebSocket) -> None:
+    headers = {k.lower(): v for k, v in websocket.headers.items()}
+    try:
+        _authorize_headers(headers, "calls:read")
+    except (AuthenticationError, AuthorizationError):
+        await websocket.close(code=1008, reason="unauthorized dashboard access")
+        return
+
     await websocket.accept()
     queue = registry.subscribe()
     try:

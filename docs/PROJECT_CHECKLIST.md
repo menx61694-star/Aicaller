@@ -189,20 +189,20 @@
 - [ ] Phase 10 completion audit — `docs/PHASE_10_PROGRESS_AUDIT.md` created; push/CI and live telephony verification remain pending
 
 ## Phase 11 — Security & Privacy
-- [ ] TLS/HTTPS
-- [ ] Secure WebSocket
-- [ ] Authentication
-- [ ] Authorization
-- [ ] Session/device controls
-- [ ] Secret management
-- [ ] API-key isolation
-- [ ] Encryption at rest
-- [ ] Secure audio URLs
-- [ ] Prompt-injection defenses
-- [ ] Sensitive-data policy
-- [ ] Data retention controls
-- [ ] Phase 11 security tests
-- [ ] Phase 11 completion audit
+- [x] TLS/HTTPS — `require_https_url` enforces HTTPS with explicit localhost opt-in; production TLS termination pending deployment
+- [x] Secure WebSocket — `require_wss_url` enforces WSS with explicit localhost opt-in; production WSS deployment pending
+- [x] Authentication — `SessionTokenService` issues/verifies short-lived HMAC-SHA256 bearer tokens; enforced on dashboard API/WS when secret set or `app_env=production`
+- [x] Authorization — `Role` (`VIEWER`, `OPERATOR`, `ADMIN`) permission matrix enforced on dashboard REST/WS endpoints (`401`/`403`/WS `1008`)
+- [x] Session/device controls — `jti` token revocation and `device_id` revocation enforced; persistent revocation store (Redis) pending deployment
+- [x] Secret management — `SecretBox` prevents repr/str leaks and `redact_secrets` strips headers/keys/query secrets; external secret manager pending deployment
+- [x] API-key isolation — server-side `SecretBox` and `redact_secrets` plus fail-closed smoke/readiness endpoints never expose keys
+- [ ] Encryption at rest — `AtRestCipher` protocol and `FailClosedCipher` implemented; KMS/envelope cipher adapter pending deployment
+- [x] Secure audio URLs — `SignedAudioURLService` issues/verifies short-lived HMAC-signed HTTPS URLs bound to `recording_id`
+- [x] Prompt-injection defenses — `PromptInjectionGuard` detects English/Hindi override attempts and wraps caller text as untrusted `<caller_transcript>`
+- [x] Sensitive-data policy — `SensitiveDataPolicy` redacts card/Aadhaar/PAN/OTP/CVV/PIN disclosures and flags disallowed credential-collection requests
+- [x] Data retention controls — versioned `RetentionPolicy` computes category cutoffs and expiry across audio, transcripts, and metadata
+- [x] Phase 11 security tests — `tests/test_security_privacy.py` passes locally (326 total passed, Ruff clean; pending push/CI)
+- [ ] Phase 11 completion audit — `docs/PHASE_11_PROGRESS_AUDIT.md` created; push/CI, KMS encryption, and deployment TLS verification remain pending
 
 ## Phase 12 — Recording & Transcript
 - [ ] Recording pipeline
