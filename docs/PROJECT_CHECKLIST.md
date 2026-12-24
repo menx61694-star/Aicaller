@@ -131,17 +131,17 @@
 - [ ] Phase 5 completion audit — real OpenAI handshake, live Exotel AgentStream call, account-specific human ring/bridge action, real-call audio/latency validation, and final regression audit remain pending
 
 ## Phase 6 — Human Takeover
-- [ ] Takeover request
-- [ ] AI speech stop
-- [ ] AI input/output mute logic
-- [ ] Human bridge
-- [ ] Caller continuity
-- [ ] Transcript continuity
-- [ ] Recording continuity
-- [ ] Takeover timeout
-- [ ] Takeover failure fallback
-- [ ] Phase 6 tests
-- [ ] Phase 6 completion audit
+- [x] Takeover request — `HumanTakeoverController.request_takeover` transitions `AI_CALL -> TAKEOVER_REQUESTED`, fails closed when unconfigured, and is idempotent; local tests pass (pending push/CI)
+- [x] AI speech stop — idempotent `TTSCancellationController.cancel(reason="human_takeover")` invoked on bridge confirmation and disconnect; provider stream stop remains runtime-dependent
+- [x] AI input/output mute logic — `AIMuteState(input_muted=True, output_muted=True)` enforced on confirmation, disconnect, and active-leg failure; live audio-path gating pending
+- [ ] Human bridge — `HumanBridgeAdapter` protocol defined; Exotel live bridge/transfer remains blocked pending account-specific flow configuration and runtime verification
+- [x] Caller continuity — `TakeoverContinuitySnapshot` tracks `caller_connected` across takeover lifecycle; live-call continuity pending
+- [x] Transcript continuity — `TakeoverContinuitySnapshot` preserves `TranscriptState` sequence and text across takeover; live-call continuity pending
+- [x] Recording continuity — `TakeoverContinuitySnapshot` preserves `recording_active` flag across takeover; recording pipeline itself (Phase 12) pending
+- [x] Takeover timeout — centralized `TimeoutBudgets.takeover_bridge_seconds` (3.0 s default) enforced by `evaluate_timeout`; live-call measurement pending
+- [x] Takeover failure fallback — restores `AI_CALL` when no human leg is active, or mutes/flushes and transitions to `FAILURE` when a human leg is active
+- [x] Phase 6 tests — `tests/test_human_takeover.py` and `tests/test_timeout_budgets.py` pass locally (284 total passed, Ruff clean; pending push/CI)
+- [ ] Phase 6 completion audit — `docs/PHASE_6_PROGRESS_AUDIT.md` created; push/CI and live Exotel bridge gate remain pending
 
 ## Phase 7 — Whisper / Coach
 - [ ] Listen-only mode
