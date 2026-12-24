@@ -205,15 +205,15 @@
 - [ ] Phase 11 completion audit — `docs/PHASE_11_PROGRESS_AUDIT.md` created; push/CI, KMS encryption, and deployment TLS verification remain pending
 
 ## Phase 12 — Recording & Transcript
-- [ ] Recording pipeline
-- [ ] Encrypted object storage
-- [ ] Transcript storage
-- [ ] Call metadata
-- [ ] Recording retention
-- [ ] Transcript retention
-- [ ] Retrieval permissions
-- [ ] Phase 12 tests
-- [ ] Phase 12 completion audit
+- [x] Recording pipeline — consent-gated bounded `RecordingPipeline` with SHA-256 integrity and post-finalize buffer clearing (pending push/CI)
+- [ ] Encrypted object storage — `ObjectStorageBackend` protocol and `EncryptedObjectStorage` (fail-closed default cipher) implemented; S3/KMS adapter pending deployment
+- [x] Transcript storage — `RecordingTranscriptService.save_transcript` enforces monotonic sequence and redacts sensitive disclosures via `SensitiveDataPolicy`
+- [x] Call metadata — `CallRecordMetadata` captures call direction, timestamps, duration, final state, intent, outcome, and artifact links
+- [x] Recording retention — `RetentionPolicy` audio expiry enforced on reads and purged from storage via `purge_expired`
+- [x] Transcript retention — `RetentionPolicy` transcript/metadata expiry enforced on reads and purged via `purge_expired` / `delete_call_artifacts`
+- [x] Retrieval permissions — RBAC enforces `recordings:read` for audio, `calls:read` for transcripts/metadata, and `admin:retention` for purge/deletion
+- [x] Phase 12 tests — `tests/test_recording_transcript.py` passes locally (330 total passed, Ruff clean; pending push/CI)
+- [ ] Phase 12 completion audit — `docs/PHASE_12_PROGRESS_AUDIT.md` created; push/CI, S3/KMS adapter, and DB persistence remain pending
 
 ## Phase 13 — Post-call AI
 - [ ] Transcript finalization
