@@ -154,17 +154,17 @@
 - [ ] Phase 7 completion audit — `docs/PHASE_7_PROGRESS_AUDIT.md` created; push/CI and live telephony isolation verification remain pending
 
 ## Phase 8 — Live Dashboard
-- [ ] Active call screen
-- [ ] Caller identity
-- [ ] Live transcript
-- [ ] Intent/urgency/spam indicators
-- [ ] Takeover control
-- [ ] Whisper control
-- [ ] End-call control
-- [ ] Connection status
-- [ ] Error state UI
-- [ ] Phase 8 tests
-- [ ] Phase 8 completion audit
+- [x] Active call screen — `GET /dashboard` serves the operator console backed by `LiveCallRegistry` and `WS /api/dashboard/ws`; auth (Phase 11) and live browser check pending
+- [x] Caller identity — displays caller label, phone number, call ID, state, and stream ID from `ActiveCallView`
+- [x] Live transcript — bounded partial/final transcript stream in `LiveCallRegistry` and console UI; raw live transcript retention forwarding awaits Phase 11/12 policy alignment
+- [x] Intent/urgency/spam indicators — intent, routing action, urgency, spam, and human-request meters synced from `consume_realtime_events`
+- [x] Takeover control — `POST /api/dashboard/calls/{call_id}/takeover` wired and intentionally fails closed (`503`) until Exotel bridge is configured
+- [x] Whisper control — `POST /api/dashboard/calls/{call_id}/whisper` enforces Phase 7 `Off`/`Listen`/`Whisper` modes and mic-mute gating
+- [x] End-call control — `POST /api/dashboard/calls/{call_id}/end` transitions calls to `CALL_ENDED`, stops coaching, and disconnects status
+- [x] Connection status — top-bar live WebSocket status chip (`Live`/`Connecting…`/`Disconnected`) with auto-reconnect and `/api/ready` summary
+- [x] Error state UI — dismissible alert banner wired to WS parse errors, API `409`/`503` failures, and backend `last_error` call state
+- [x] Phase 8 tests — `tests/test_live_dashboard.py` passes locally (298 total passed, Ruff clean; pending push/CI)
+- [ ] Phase 8 completion audit — `docs/PHASE_8_PROGRESS_AUDIT.md` created; push/CI, dashboard auth (Phase 11), and live browser/provider verification remain pending
 
 ## Phase 9 — Identity & Memory
 - [ ] Contact resolution

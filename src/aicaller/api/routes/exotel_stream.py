@@ -35,6 +35,11 @@ from aicaller.audio.vad import EnergyVAD, VADConfig
 from aicaller.config import settings
 from aicaller.domain.call import CallState
 from aicaller.services.intent_call_coordinator import IntentCallCoordinator
+from aicaller.services.live_dashboard import (
+    ConnectionState,
+    DashboardSignalScores,
+    live_dashboard_registry,
+)
 from aicaller.services.realtime_call_worker import (
     RealtimeCallWorker,
     RealtimeCallWorkerError,
@@ -87,11 +92,30 @@ async def consume_realtime_events(
             result = await worker.receive_and_route()
         except RealtimeCallWorkerError:
             logger.exception("realtime transcription worker stopped", extra={"call_id": call_id})
+            if live_dashboard_registry.get_call(call_id) is not None:
+                live_dashboard_registry.set_error(call_id, "realtime transcription worker stopped")
             if on_failure is not None:
                 on_failure.set()
             return
         if result is None:
             continue
+        live_dashboard_registry.upsert_call(
+            call_id,
+            state=result.call_session.state,
+            caller_number=result.call_session.caller_number,
+        )
+        live_dashboard_registry.update_signals(
+            call_id,
+            DashboardSignalScores(
+                intent=result.evaluation.classification.intent.value,
+                confidence=result.evaluation.classification.confidence,
+                urgency_score=result.evaluation.classification.urgency_score,
+                spam_score=result.evaluation.classification.spam_score,
+                human_request_score=result.evaluation.classification.human_request_score,
+                routing_action=result.evaluation.decision.action.value,
+                routing_reason=result.state_transition_reason,
+            ),
+        )
         logger.info(
             "realtime intent routing evaluated",
             extra={
@@ -170,6 +194,13 @@ async def exotel_agentstream(websocket: WebSocket) -> None:
                 )
                 if session.state is CallState.INCOMING:
                     session = call_service.transition(session.call_id, CallState.RINGING)
+                live_dashboard_registry.upsert_call(
+                    provider_call_id,
+                    state=session.state,
+                    caller_number=event.start.caller_number,
+                    stream_sid=stream_sid,
+                    connection_status=ConnectionState.CONNECTED,
+                )
 
                 if event.start.sample_rate is None:
                     raise ValueError("AgentStream start is missing sample rate")
@@ -220,7 +251,14 @@ async def exotel_agentstream(websocket: WebSocket) -> None:
                     current = call_service.get(provider_call_id)
                     if current is not None and current.state is CallState.RINGING:
                         call_service.transition(provider_call_id, CallState.AI_ANSWERING)
-                        call_service.transition(provider_call_id, CallState.AI_CALL)
+                        current = call_service.transition(provider_call_id, CallState.AI_CALL)
+                        live_dashboard_registry.upsert_call(
+                            provider_call_id,
+                            state=current.state,
+                            caller_number=event.start.caller_number,
+                            stream_sid=stream_sid,
+                            connection_status=ConnectionState.CONNECTED,
+                        )
                     realtime_reader_task = asyncio.create_task(
                         consume_realtime_events(
                             realtime_worker,
@@ -320,12 +358,18 @@ async def exotel_agentstream(websocket: WebSocket) -> None:
                 CallState.POST_PROCESSING,
             }:
                 try:
-                    call_service.transition(provider_call_id, CallState.CALL_ENDED)
+                    current = call_service.transition(provider_call_id, CallState.CALL_ENDED)
                 except Exception:
                     logger.exception(
                         "could not mark disconnected AgentStream call as ended",
                         extra={"call_id": provider_call_id, "call_state": current.state.value},
                     )
+            if current is not None:
+                live_dashboard_registry.upsert_call(
+                    provider_call_id,
+                    state=current.state,
+                    connection_status=ConnectionState.DISCONNECTED,
+                )
         if realtime_reader_task is not None:
             realtime_reader_task.cancel()
             with suppress(asyncio.CancelledError):
