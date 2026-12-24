@@ -144,14 +144,14 @@
 - [ ] Phase 6 completion audit — `docs/PHASE_6_PROGRESS_AUDIT.md` created; push/CI and live Exotel bridge gate remain pending
 
 ## Phase 7 — Whisper / Coach
-- [ ] Listen-only mode
-- [ ] Private coach channel
-- [ ] Human-to-caller mute state
-- [ ] Caller-to-human audio
-- [ ] AI suggestions
-- [ ] Privacy controls
-- [ ] Phase 7 tests
-- [ ] Phase 7 completion audit
+- [x] Listen-only mode — `WhisperCoachSession.enter_listen_only` forwards caller audio while keeping human mic muted and blocking unmute/suggestions; local tests pass (pending push/CI)
+- [x] Private coach channel — `CoachChannelMessage` enforces `audience="human_only"` and `route_coach_to_caller` always raises `WhisperCoachPrivacyError`; live audio mixing pending
+- [x] Human-to-caller mute state — `set_human_to_caller_mute` keeps mic muted by default and restricts unmute to `WHISPER` mode in `HUMAN_CALL` state
+- [x] Caller-to-human audio — `route_caller_audio` validates `stream_sid` match and forwards frames only when coaching is active; live telephony transport pending
+- [x] AI suggestions — `push_suggestion` validates via `ResponseValidator`, redacts sensitive digit runs, and bounds history; live LLM coaching prompt wiring pending
+- [x] Privacy controls — `CoachPrivacyPolicy` forbids coach-to-caller routing, redacts sensitive digits, emits sanitized events, and clears suggestions on stop unless retention is opted in
+- [x] Phase 7 tests — `tests/test_whisper_coach.py` passes locally (291 total passed, Ruff clean; pending push/CI)
+- [ ] Phase 7 completion audit — `docs/PHASE_7_PROGRESS_AUDIT.md` created; push/CI and live telephony isolation verification remain pending
 
 ## Phase 8 — Live Dashboard
 - [ ] Active call screen
