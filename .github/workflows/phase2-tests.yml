@@ -22,3 +22,13 @@ jobs:
         run: pytest -q
       - name: Lint
         run: ruff check .
+      - name: Generate test artifact
+        if: always()
+        run: python scripts/generate_test_artifact.py --output-dir artifacts
+      - name: Upload test report artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aicaller-test-report
+          path: artifacts/
+          retention-days: 14
