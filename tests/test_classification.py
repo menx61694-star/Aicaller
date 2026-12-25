@@ -175,3 +175,22 @@ def test_nonurgent_context_does_not_override_explicit_routine_context(
 
     assert result.urgency_score == 0.0
     assert result.intent is CallIntent.ROUTINE
+
+
+@pytest.mark.parametrize(
+    "transcript",
+    [
+        "Calling from management about your hospitality booking",
+        "I accidentally dialed this number",
+        "A documentary about humanity and endangered species",
+        "Calling regarding preschool hours",
+    ],
+)
+def test_substrings_inside_unrelated_words_do_not_trigger_escalation(
+    transcript: str,
+) -> None:
+    result = CallerClassifier().classify(transcript)
+
+    assert result.urgency_score == 0.0
+    assert result.human_request_score == 0.0
+    assert result.intent is CallIntent.UNKNOWN

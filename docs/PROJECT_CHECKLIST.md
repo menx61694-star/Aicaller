@@ -131,179 +131,179 @@
 - [ ] Phase 5 completion audit — real OpenAI handshake, live Exotel AgentStream call, account-specific human ring/bridge action, real-call audio/latency validation, and final regression audit remain pending
 
 ## Phase 6 — Human Takeover
-- [ ] Takeover request
-- [ ] AI speech stop
-- [ ] AI input/output mute logic
-- [ ] Human bridge
-- [ ] Caller continuity
-- [ ] Transcript continuity
-- [ ] Recording continuity
-- [ ] Takeover timeout
-- [ ] Takeover failure fallback
-- [ ] Phase 6 tests
-- [ ] Phase 6 completion audit
+- [x] Takeover request — `HumanTakeoverController.request_takeover` transitions `AI_CALL -> TAKEOVER_REQUESTED`, fails closed when unconfigured, and is idempotent; local tests pass (pending push/CI)
+- [x] AI speech stop — idempotent `TTSCancellationController.cancel(reason="human_takeover")` invoked on bridge confirmation and disconnect; provider stream stop remains runtime-dependent
+- [x] AI input/output mute logic — `AIMuteState(input_muted=True, output_muted=True)` enforced on confirmation, disconnect, and active-leg failure; live audio-path gating pending
+- [ ] Human bridge — `HumanBridgeAdapter` protocol defined; Exotel live bridge/transfer remains blocked pending account-specific flow configuration and runtime verification
+- [x] Caller continuity — `TakeoverContinuitySnapshot` tracks `caller_connected` across takeover lifecycle; live-call continuity pending
+- [x] Transcript continuity — `TakeoverContinuitySnapshot` preserves `TranscriptState` sequence and text across takeover; live-call continuity pending
+- [x] Recording continuity — `TakeoverContinuitySnapshot` preserves `recording_active` flag across takeover; recording pipeline itself (Phase 12) pending
+- [x] Takeover timeout — centralized `TimeoutBudgets.takeover_bridge_seconds` (3.0 s default) enforced by `evaluate_timeout`; live-call measurement pending
+- [x] Takeover failure fallback — restores `AI_CALL` when no human leg is active, or mutes/flushes and transitions to `FAILURE` when a human leg is active
+- [x] Phase 6 tests — `tests/test_human_takeover.py` and `tests/test_timeout_budgets.py` pass locally (284 total passed, Ruff clean; pending push/CI)
+- [ ] Phase 6 completion audit — `docs/PHASE_6_PROGRESS_AUDIT.md` created; push/CI and live Exotel bridge gate remain pending
 
 ## Phase 7 — Whisper / Coach
-- [ ] Listen-only mode
-- [ ] Private coach channel
-- [ ] Human-to-caller mute state
-- [ ] Caller-to-human audio
-- [ ] AI suggestions
-- [ ] Privacy controls
-- [ ] Phase 7 tests
-- [ ] Phase 7 completion audit
+- [x] Listen-only mode — `WhisperCoachSession.enter_listen_only` forwards caller audio while keeping human mic muted and blocking unmute/suggestions; local tests pass (pending push/CI)
+- [x] Private coach channel — `CoachChannelMessage` enforces `audience="human_only"` and `route_coach_to_caller` always raises `WhisperCoachPrivacyError`; live audio mixing pending
+- [x] Human-to-caller mute state — `set_human_to_caller_mute` keeps mic muted by default and restricts unmute to `WHISPER` mode in `HUMAN_CALL` state
+- [x] Caller-to-human audio — `route_caller_audio` validates `stream_sid` match and forwards frames only when coaching is active; live telephony transport pending
+- [x] AI suggestions — `push_suggestion` validates via `ResponseValidator`, redacts sensitive digit runs, and bounds history; live LLM coaching prompt wiring pending
+- [x] Privacy controls — `CoachPrivacyPolicy` forbids coach-to-caller routing, redacts sensitive digits, emits sanitized events, and clears suggestions on stop unless retention is opted in
+- [x] Phase 7 tests — `tests/test_whisper_coach.py` passes locally (291 total passed, Ruff clean; pending push/CI)
+- [ ] Phase 7 completion audit — `docs/PHASE_7_PROGRESS_AUDIT.md` created; push/CI and live telephony isolation verification remain pending
 
 ## Phase 8 — Live Dashboard
-- [ ] Active call screen
-- [ ] Caller identity
-- [ ] Live transcript
-- [ ] Intent/urgency/spam indicators
-- [ ] Takeover control
-- [ ] Whisper control
-- [ ] End-call control
-- [ ] Connection status
-- [ ] Error state UI
-- [ ] Phase 8 tests
-- [ ] Phase 8 completion audit
+- [x] Active call screen — `GET /dashboard` serves the operator console backed by `LiveCallRegistry` and `WS /api/dashboard/ws`; auth (Phase 11) and live browser check pending
+- [x] Caller identity — displays caller label, phone number, call ID, state, and stream ID from `ActiveCallView`
+- [x] Live transcript — bounded partial/final transcript stream in `LiveCallRegistry` and console UI; raw live transcript retention forwarding awaits Phase 11/12 policy alignment
+- [x] Intent/urgency/spam indicators — intent, routing action, urgency, spam, and human-request meters synced from `consume_realtime_events`
+- [x] Takeover control — `POST /api/dashboard/calls/{call_id}/takeover` wired and intentionally fails closed (`503`) until Exotel bridge is configured
+- [x] Whisper control — `POST /api/dashboard/calls/{call_id}/whisper` enforces Phase 7 `Off`/`Listen`/`Whisper` modes and mic-mute gating
+- [x] End-call control — `POST /api/dashboard/calls/{call_id}/end` transitions calls to `CALL_ENDED`, stops coaching, and disconnects status
+- [x] Connection status — top-bar live WebSocket status chip (`Live`/`Connecting…`/`Disconnected`) with auto-reconnect and `/api/ready` summary
+- [x] Error state UI — dismissible alert banner wired to WS parse errors, API `409`/`503` failures, and backend `last_error` call state
+- [x] Phase 8 tests — `tests/test_live_dashboard.py` passes locally (298 total passed, Ruff clean; pending push/CI)
+- [ ] Phase 8 completion audit — `docs/PHASE_8_PROGRESS_AUDIT.md` created; push/CI, dashboard auth (Phase 11), and live browser/provider verification remain pending
 
 ## Phase 9 — Identity & Memory
-- [ ] Contact resolution
-- [ ] Local contact privacy boundary
-- [ ] Known/unknown classification
-- [ ] Short-term conversation memory
-- [ ] Memory expiry
-- [ ] Caller history
-- [ ] Previous intent
-- [ ] Previous interaction metadata
-- [ ] Phase 9 tests
-- [ ] Phase 9 completion audit
+- [x] Contact resolution — `normalize_phone_number` (India `+91` / E.164) and `CallerIdentityResolver` implemented and locally tested (pending push/CI)
+- [x] Local contact privacy boundary — `LocalContactBook.export_external` blocks unapproved exports unless `allow_external_export=True`; DB encryption/audit pending Phase 11
+- [x] Known/unknown classification — `CallerIdentityStatus` classifies `KNOWN`, `UNKNOWN`, and `ANONYMOUS` callers deterministically
+- [x] Short-term conversation memory — `ShortTermMemoryStore` provides bounded per-call key/value memory
+- [x] Memory expiry — automatic TTL pruning on read/write plus `purge_expired()` and `clear_call()`
+- [x] Caller history — `CallerHistoryStore` retains bounded newest-first caller records with retention pruning and `delete_caller()`
+- [x] Previous intent — `CallerHistoryStore.previous_intent()` and `ResolvedCaller.previous_intent` expose the latest prior `CallIntent`
+- [x] Previous interaction metadata — `CallerInteractionMetadata` records call ID, intent, outcome, timestamp, duration, and optional summary
+- [x] Phase 9 tests — `tests/test_identity_memory.py` passes locally (304 total passed, Ruff clean; pending push/CI)
+- [ ] Phase 9 completion audit — `docs/PHASE_9_PROGRESS_AUDIT.md` created; push/CI, PostgreSQL persistence, and live call wiring remain pending
 
 ## Phase 10 — IVR / Spam / Voicemail
-- [ ] Human detection
-- [ ] IVR detection
-- [ ] DTMF detection — AgentStream DTMF event is now parsed and validated at the transport boundary; IVR behavior is not implemented
-- [ ] Voicemail detection
-- [ ] Automated caller handling
-- [ ] Configurable actions
-- [ ] Phase 10 tests
-- [ ] Phase 10 completion audit
+- [x] Human detection — `AutomatedCallerDetector` returns `CallerKind.HUMAN` when speech has no automated markers; live audio evaluation pending
+- [x] IVR detection — Hindi/English IVR menu phrases, `press`/`dial` patterns, and DTMF signals classified deterministically (pending push/CI)
+- [x] DTMF detection — `DTMFTracker` validates and records `0-9`/`*`/`#`/`A-D` per AgentStream call; invalid digits close with code `1003`; outbound DTMF sending pending
+- [x] Voicemail detection — Hindi/English voicemail prompt phrases classified deterministically with configurable threshold; live beep/audio detection pending
+- [x] Automated caller handling — `AutomatedCallerDetector` reuses `CallerClassifier` spam scoring while preserving urgency/human-request precedence
+- [x] Configurable actions — `AutomatedCallerPolicy` maps each `CallerKind` to an `AutomatedCallerAction` with non-destructive defaults
+- [x] Phase 10 tests — `tests/test_automated_caller.py` passes locally (317 total passed, Ruff clean; pending push/CI)
+- [ ] Phase 10 completion audit — `docs/PHASE_10_PROGRESS_AUDIT.md` created; push/CI and live telephony verification remain pending
 
 ## Phase 11 — Security & Privacy
-- [ ] TLS/HTTPS
-- [ ] Secure WebSocket
-- [ ] Authentication
-- [ ] Authorization
-- [ ] Session/device controls
-- [ ] Secret management
-- [ ] API-key isolation
-- [ ] Encryption at rest
-- [ ] Secure audio URLs
-- [ ] Prompt-injection defenses
-- [ ] Sensitive-data policy
-- [ ] Data retention controls
-- [ ] Phase 11 security tests
-- [ ] Phase 11 completion audit
+- [x] TLS/HTTPS — `require_https_url` enforces HTTPS with explicit localhost opt-in; production TLS termination pending deployment
+- [x] Secure WebSocket — `require_wss_url` enforces WSS with explicit localhost opt-in; production WSS deployment pending
+- [x] Authentication — `SessionTokenService` issues/verifies short-lived HMAC-SHA256 bearer tokens; enforced on dashboard API/WS when secret set or `app_env=production`
+- [x] Authorization — `Role` (`VIEWER`, `OPERATOR`, `ADMIN`) permission matrix enforced on dashboard REST/WS endpoints (`401`/`403`/WS `1008`)
+- [x] Session/device controls — `jti` token revocation and `device_id` revocation enforced; persistent revocation store (Redis) pending deployment
+- [x] Secret management — `SecretBox` prevents repr/str leaks and `redact_secrets` strips headers/keys/query secrets; external secret manager pending deployment
+- [x] API-key isolation — server-side `SecretBox` and `redact_secrets` plus fail-closed smoke/readiness endpoints never expose keys
+- [ ] Encryption at rest — `AtRestCipher` protocol and `FailClosedCipher` implemented; KMS/envelope cipher adapter pending deployment
+- [x] Secure audio URLs — `SignedAudioURLService` issues/verifies short-lived HMAC-signed HTTPS URLs bound to `recording_id`
+- [x] Prompt-injection defenses — `PromptInjectionGuard` detects English/Hindi override attempts and wraps caller text as untrusted `<caller_transcript>`
+- [x] Sensitive-data policy — `SensitiveDataPolicy` redacts card/Aadhaar/PAN/OTP/CVV/PIN disclosures and flags disallowed credential-collection requests
+- [x] Data retention controls — versioned `RetentionPolicy` computes category cutoffs and expiry across audio, transcripts, and metadata
+- [x] Phase 11 security tests — `tests/test_security_privacy.py` passes locally (326 total passed, Ruff clean; pending push/CI)
+- [ ] Phase 11 completion audit — `docs/PHASE_11_PROGRESS_AUDIT.md` created; push/CI, KMS encryption, and deployment TLS verification remain pending
 
 ## Phase 12 — Recording & Transcript
-- [ ] Recording pipeline
-- [ ] Encrypted object storage
-- [ ] Transcript storage
-- [ ] Call metadata
-- [ ] Recording retention
-- [ ] Transcript retention
-- [ ] Retrieval permissions
-- [ ] Phase 12 tests
-- [ ] Phase 12 completion audit
+- [x] Recording pipeline — consent-gated bounded `RecordingPipeline` with SHA-256 integrity and post-finalize buffer clearing (pending push/CI)
+- [ ] Encrypted object storage — `ObjectStorageBackend` protocol and `EncryptedObjectStorage` (fail-closed default cipher) implemented; S3/KMS adapter pending deployment
+- [x] Transcript storage — `RecordingTranscriptService.save_transcript` enforces monotonic sequence and redacts sensitive disclosures via `SensitiveDataPolicy`
+- [x] Call metadata — `CallRecordMetadata` captures call direction, timestamps, duration, final state, intent, outcome, and artifact links
+- [x] Recording retention — `RetentionPolicy` audio expiry enforced on reads and purged from storage via `purge_expired`
+- [x] Transcript retention — `RetentionPolicy` transcript/metadata expiry enforced on reads and purged via `purge_expired` / `delete_call_artifacts`
+- [x] Retrieval permissions — RBAC enforces `recordings:read` for audio, `calls:read` for transcripts/metadata, and `admin:retention` for purge/deletion
+- [x] Phase 12 tests — `tests/test_recording_transcript.py` passes locally (330 total passed, Ruff clean; pending push/CI)
+- [ ] Phase 12 completion audit — `docs/PHASE_12_PROGRESS_AUDIT.md` created; push/CI, S3/KMS adapter, and DB persistence remain pending
 
 ## Phase 13 — Post-call AI
-- [ ] Transcript finalization
-- [ ] Summary
-- [ ] Intent
-- [ ] Urgency
-- [ ] Action extraction
-- [ ] Structured output validation
-- [ ] Phase 13 tests
-- [ ] Phase 13 completion audit
+- [x] Transcript finalization — `finalize_transcript` / `finalize_stored_transcript` enforce monotonic order, strip blanks, redact sensitive disclosures, and flag injection (pending push/CI)
+- [x] Summary — deterministic redacted summary generated in `PostCallAnalyzer._build_summary`; live LLM summarization pending
+- [x] Intent — reuses `CallerClassifier` to populate `PostCallAnalysis.intent`
+- [x] Urgency — computes `urgency_score` and `is_urgent` against configured classifier thresholds
+- [x] Action extraction — extracts `CALLBACK`, `SCHEDULE_MEETING`, `SEND_DETAILS`, `ESCALATE_HUMAN`, and `BLOCK_REVIEW` with `requires_confirmation=True`
+- [x] Structured output validation — strict frozen Pydantic `PostCallAnalysis` / `ExtractedAction` (`extra="forbid"`) enforced on deterministic and LLM outputs
+- [x] Phase 13 tests — `tests/test_post_call_ai.py` passes locally (335 total passed, Ruff clean; pending push/CI)
+- [ ] Phase 13 completion audit — `docs/PHASE_13_PROGRESS_AUDIT.md` created; push/CI and live LLM evaluation remain pending
 
 ## Phase 14 — Notifications
-- [ ] Android notification
-- [ ] FCM
-- [ ] Optional Telegram
-- [ ] Optional SMS
-- [ ] Notification preferences
-- [ ] Notification failure handling
-- [ ] Phase 14 tests
-- [ ] Phase 14 completion audit
+- [x] Android notification — `build_android_notification` builds urgency-aware channels, priority, deep link, and sanitized metadata (pending push/CI)
+- [x] FCM — `build_fcm_message` builds HTTP v1 envelopes; `FCMNotificationAdapter` fails closed until Firebase credentials/transport are configured
+- [x] Optional Telegram — `TelegramNotificationAdapter` boundary implemented fail-closed pending bot token and chat ID
+- [x] Optional SMS — `SMSNotificationAdapter` boundary implemented fail-closed pending SMS provider credentials
+- [x] Notification preferences — `NotificationPreferences` handles enabled channels, spam opt-in, quiet hours with urgent bypass, retries, and redaction
+- [x] Notification failure handling — `NotificationDispatcher` enforces bounded retries, isolates failures across channels, and records only error class names
+- [x] Phase 14 tests — `tests/test_notifications.py` passes locally (340 total passed, Ruff clean; pending push/CI)
+- [ ] Phase 14 completion audit — `docs/PHASE_14_PROGRESS_AUDIT.md` created; push/CI and live FCM/Telegram/SMS delivery checks remain pending
 
 ## Phase 15 — Calendar / CRM
-- [ ] Structured action schema
-- [ ] User confirmation
-- [ ] Calendar integration
-- [ ] CRM integration
-- [ ] Permission boundaries
-- [ ] Failure handling
-- [ ] Phase 15 tests
-- [ ] Phase 15 completion audit
+- [x] Structured action schema — strict Pydantic `CalendarEventAction` / `CRMNoteAction` (`extra="forbid"`, `requires_confirmation=True`) validated locally (pending push/CI)
+- [x] User confirmation — `ExternalActionExecutor` blocks external actions without matching approved `ActionConfirmation`
+- [ ] Calendar integration — `CalendarAdapter` protocol and `FailClosedCalendarAdapter` implemented; live OAuth/provider adapter pending credentials
+- [ ] CRM integration — `CRMAdapter` protocol and `FailClosedCRMAdapter` implemented; live provider adapter pending credentials
+- [x] Permission boundaries — enforces `calls:control` RBAC permission, target allowlist, and duplicate action suppression
+- [x] Failure handling — catches provider/network errors and returns sanitized error class names without retrying unapproved side effects
+- [x] Phase 15 tests — `tests/test_integrations.py` passes locally (351 total passed, Ruff clean; pending push/CI)
+- [ ] Phase 15 completion audit — `docs/PHASE_15_PROGRESS_AUDIT.md` created; push/CI and live Calendar/CRM verification remain pending
 
 ## Phase 16 — Failure Recovery
-- [ ] STT retry
-- [ ] LLM retry
-- [ ] TTS retry
-- [ ] Telephony failure path
-- [ ] Network disconnect
-- [ ] WebSocket reconnect
-- [ ] Provider failure
-- [ ] Human fallback
-- [ ] Voicemail fallback
-- [ ] Safe termination
-- [ ] Phase 16 tests
-- [ ] Phase 16 completion audit
+- [x] STT retry — `decide_stt_failure` retries within budget then falls back to human/voicemail/safe termination (pending push/CI)
+- [x] LLM retry — `decide_llm_failure` retries within budget then returns deterministic fallback phrase
+- [x] TTS retry — `decide_tts_failure` retries within budget then switches to fallback voice or human/voicemail fallback
+- [x] Telephony failure path — `decide_telephony_failure` routes cleanly to safe termination
+- [x] Network disconnect — `decide_network_disconnect` routes to configured human/voicemail/safe termination fallback
+- [x] WebSocket reconnect — `decide_ws_disconnect` enforces `TimeoutBudgets.ws_reconnect_max_attempts` with exponential backoff
+- [x] Provider failure — `decide_provider_failure` applies configured fallback hierarchy
+- [x] Human fallback — prioritized when `human_available=True`
+- [x] Voicemail fallback — used when human is unavailable and `voicemail_available=True`
+- [x] Safe termination — `safe_terminate` transitions active or failed calls to `CALL_ENDED` idempotently
+- [x] Phase 16 tests — `tests/test_failure_recovery.py` passes locally (351 total passed, Ruff clean; pending push/CI)
+- [ ] Phase 16 completion audit — `docs/PHASE_16_PROGRESS_AUDIT.md` created; push/CI and live chaos/reconnect verification remain pending
 
 ## Phase 17 — Observability
-- [ ] Call correlation IDs
-- [ ] Structured events
-- [ ] Metrics
-- [ ] Logs
-- [ ] Error tracking
-- [ ] Latency tracing
-- [ ] Takeover metrics
-- [ ] Failure metrics
-- [ ] Phase 17 tests
-- [ ] Phase 17 completion audit
+- [x] Call correlation IDs — `generate_correlation_id` and `CorrelationContext` link events, spans, and errors (pending push/CI)
+- [x] Structured events — `TelemetryEvent.to_json()` emits compact JSON with `redact_secrets` applied to all string fields
+- [x] Metrics — `MetricsRegistry` tracks labeled counters, gauges, and bounded latency percentiles (`min`/`p50`/`p95`/`max`)
+- [x] Logs — redacted structured event recording in `ObservabilityRecorder.emit`
+- [x] Error tracking — `ErrorTracker` protocol and bounded `InMemoryErrorTracker` capture sanitized error classes only
+- [x] Latency tracing — `LatencySpan` context manager records monotonic ms durations and auto-captures exceptions
+- [x] Takeover metrics — `MetricsRegistry.record_takeover` tracks outcomes and durations
+- [x] Failure metrics — `MetricsRegistry.record_failure` tracks counts by component and error class
+- [x] Phase 17 tests — `tests/test_observability.py` passes locally (351 total passed, Ruff clean; pending push/CI)
+- [ ] Phase 17 completion audit — `docs/PHASE_17_PROGRESS_AUDIT.md` created; push/CI and production telemetry sink wiring remain pending
 
 ## Phase 18 — Latency & Cost
-- [ ] STT latency
-- [ ] LLM TTFT
-- [ ] TTS first-audio latency
-- [ ] End-to-end latency
-- [ ] Barge-in latency
-- [ ] Telephony latency
-- [ ] Per-call cost
-- [ ] Daily/monthly budget
-- [ ] Call-duration limits
-- [ ] Optimization pass
-- [ ] Phase 18 completion audit
+- [x] STT latency — evaluated via `CallLatencySample.stt_ms` against `TimeoutBudgets.stt_timeout_seconds` (pending push/CI & live measurements)
+- [x] LLM TTFT — evaluated via `CallLatencySample.llm_ttft_ms` against `TimeoutBudgets.llm_ttft_seconds`
+- [x] TTS first-audio latency — evaluated via `CallLatencySample.tts_first_audio_ms` against `TimeoutBudgets.tts_first_audio_seconds`
+- [x] End-to-end latency — evaluated via `CallLatencySample.e2e_first_audio_ms` against `TimeoutBudgets.e2e_response_seconds`
+- [x] Barge-in latency — evaluated via `CallLatencySample.barge_in_ms` against `TimeoutBudgets.barge_in_ms`
+- [x] Telephony latency — evaluated via `CallLatencySample.telephony_ms` against `TimeoutBudgets.media_connect_seconds`
+- [x] Per-call cost — `calculate_call_cost` computes telephony/STT/LLM/TTS/recording breakdown
+- [x] Daily/monthly budget — `BudgetGuard` enforces per-call, daily, and monthly UTC spend caps
+- [x] Call-duration limits — `BudgetGuard` enforces `max_call_duration_seconds`
+- [x] Optimization pass — `evaluate_latency_budgets` identifies slowest stage and emits targeted hints; fixed `UtteranceBuffer` continuation bug in Phase 19 matrix
+- [ ] Phase 18 completion audit — `docs/PHASE_18_PROGRESS_AUDIT.md` created; push/CI and live-call measurements remain pending
 
 ## Phase 19 — Testing
-- [ ] Unit tests
-- [ ] Integration tests
-- [ ] End-to-end call tests
-- [ ] Long-call tests
-- [ ] Noisy-audio tests
-- [ ] Repeated-interruption tests
-- [ ] Network-failure tests
-- [ ] Provider-failure tests
-- [ ] Takeover tests
-- [ ] Security tests
-- [ ] Regression tests
-- [ ] Phase 19 completion audit
+- [x] Unit tests — comprehensive suite across all phases (361 total passed, Ruff clean; pending push/CI)
+- [x] Integration tests — route, WebSocket, coordinator, repository, dashboard, and RBAC tests passing
+- [x] End-to-end call tests — `tests/test_phase19_e2e_matrix.py` exercises Phases 5–18 together deterministically
+- [x] Long-call tests — 550-frame continuous stream test verified bounded chunking (caught & fixed `UtteranceBuffer` continuation bug)
+- [x] Noisy-audio tests — continuous high-energy VAD/buffer test passing
+- [x] Repeated-interruption tests — `BargeInDetector` + `RepeatedBargeInController` cap verified
+- [x] Network-failure tests — WS reconnect exhaustion → safe fallback/termination verified
+- [x] Provider-failure tests — fail-closed adapter & recovery fallback tests passing across telephony/AI/notifications/integrations
+- [x] Takeover tests — 7-step takeover, timeout, active-leg failure, and disconnect tests passing
+- [x] Security tests — `tests/test_security_privacy.py` and prompt-injection/redaction E2E regressions passing
+- [x] Regression tests — all prior regressions preserved (361/361 passing)
+- [ ] Phase 19 completion audit — `docs/PHASE_19_PROGRESS_AUDIT.md` created; push/CI and live telephony call tests remain pending
 
 ## Phase 20 — Beta / Production
-- [ ] One-number beta
-- [ ] One-user beta
-- [ ] Real-call validation
-- [ ] Monitoring
-- [ ] Bug fixes
-- [ ] Production readiness audit
-- [ ] Full roadmap completion audit
-- [ ] Release
+- [x] One-number beta — `BetaScopeConfig` allowlist gate implemented and tested (`is_one_number_beta`); live number rollout pending
+- [x] One-user beta — `BetaScopeConfig` operator allowlist gate implemented and tested (`is_one_user_beta`); live user rollout pending
+- [ ] Real-call validation — runbook created in `docs/BETA_PRODUCTION_RUNBOOK.md`; blocked pending live Exotel/OpenAI credentials and deployment
+- [ ] Monitoring — Phase 17 observability primitives implemented; production telemetry collector deployment pending
+- [x] Bug fixes — fixed CI `BLE001`, AgentStream `TypeError`/close handling, webhook idempotency/400, classifier word boundaries, `UtteranceBuffer` max-frame continuation, Python 3.11 typing compatibility
+- [x] Production readiness audit — fail-closed `evaluate_production_readiness()` gate implemented and documented in `docs/PHASE_20_PROGRESS_AUDIT.md`
+- [x] Full roadmap completion audit — `docs/FULL_ROADMAP_STATUS.md` records honest Phase 0–20 status and remaining live gates
+- [ ] Release — blocked pending push/CI, live credentials, beta validation, and production readiness sign-off

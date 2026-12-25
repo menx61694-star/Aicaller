@@ -1,0 +1,872 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Aicaller live call screening, transcript monitoring, whisper coaching, and human takeover operator console." />
+  <title>Aicaller — Live Call Console</title>
+  <style>
+    :root {
+      --bg: #f3f5f8;
+      --surface: #ffffff;
+      --surface-subtle: #f8fafc;
+      --border: #dde3eb;
+      --border-strong: #c7d0dc;
+      --text: #131b24;
+      --text-muted: #526071;
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --emerald: #0f766e;
+      --emerald-soft: #ecfdf5;
+      --amber: #a16207;
+      --amber-soft: #fef9c3;
+      --crimson: #b91c1c;
+      --crimson-soft: #fef2f2;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --radius: 10px;
+      --radius-sm: 7px;
+      --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 24px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-sub {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .topbar-status {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--border-strong);
+    }
+
+    .status-chip.connected { background: var(--emerald-soft); border-color: #a7f3d0; color: var(--emerald); }
+    .status-chip.connected .status-dot { background: var(--emerald); }
+    .status-chip.reconnecting { background: var(--amber-soft); border-color: #fde68a; color: var(--amber); }
+    .status-chip.reconnecting .status-dot { background: var(--amber); }
+    .status-chip.disconnected { background: var(--crimson-soft); border-color: #fecaca; color: var(--crimson); }
+    .status-chip.disconnected .status-dot { background: var(--crimson); }
+
+    button {
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      padding: 7px 13px;
+      cursor: pointer;
+      transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--surface-subtle);
+      border-color: #9aa7b8;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: #1e40af;
+      border-color: #1e40af;
+    }
+
+    button.danger {
+      background: var(--crimson-soft);
+      border-color: #fecaca;
+      color: var(--crimson);
+    }
+
+    button.danger:hover:not(:disabled) {
+      background: #fee2e2;
+      border-color: #fca5a5;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 320px minmax(0, 1fr);
+      gap: 20px;
+      max-width: 1440px;
+      margin: 20px auto;
+      padding: 0 24px 32px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .count-badge {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text);
+      background: var(--bg);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .call-list {
+      list-style: none;
+      margin: 0;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: calc(100vh - 170px);
+      overflow-y: auto;
+    }
+
+    .call-item {
+      width: 100%;
+      text-align: left;
+      padding: 11px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .call-item:hover {
+      background: var(--surface-subtle);
+      border-color: var(--border);
+    }
+
+    .call-item.active {
+      background: var(--accent-soft);
+      border-color: #bfdbfe;
+    }
+
+    .call-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .caller-name {
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--text);
+    }
+
+    .call-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    .state-pill {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      background: var(--bg);
+      color: var(--text-muted);
+    }
+
+    .state-pill.AI_CALL, .state-pill.HUMAN_CALL { background: var(--emerald-soft); color: var(--emerald); }
+    .state-pill.RINGING, .state-pill.AI_ANSWERING, .state-pill.TAKEOVER_REQUESTED { background: var(--amber-soft); color: var(--amber); }
+    .state-pill.FAILURE { background: var(--crimson-soft); color: var(--crimson); }
+
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .error-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--crimson-soft);
+      border: 1px solid #fecaca;
+      color: var(--crimson);
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+
+    .error-banner.visible { display: flex; }
+
+    .call-header {
+      padding: 18px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .identity h2 {
+      margin: 0;
+      font-size: 1.25rem;
+      letter-spacing: -0.02em;
+    }
+
+    .identity-sub {
+      margin-top: 4px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .segmented {
+      display: inline-flex;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: var(--surface-subtle);
+    }
+
+    .segmented button {
+      border: 0;
+      border-right: 1px solid var(--border);
+      border-radius: 0;
+      background: transparent;
+      padding: 7px 11px;
+      font-size: 0.8rem;
+    }
+
+    .segmented button:last-child { border-right: 0; }
+    .segmented button.selected { background: var(--text); color: #ffffff; }
+
+    .signals {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      padding: 16px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-subtle);
+      border-radius: 0 0 var(--radius) var(--radius);
+    }
+
+    .signal-card {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .signal-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .signal-value {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .meter {
+      height: 7px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      transition: width 180ms ease;
+    }
+
+    .meter-fill.urgency { background: var(--crimson); }
+    .meter-fill.spam { background: var(--amber); }
+    .meter-fill.human { background: var(--accent); }
+
+    .transcript-body {
+      padding: 16px 20px;
+      min-height: 280px;
+      max-height: 460px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .utterance {
+      padding: 10px 13px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+    }
+
+    .utterance.partial {
+      background: #ffffff;
+      border-style: dashed;
+      color: var(--text-muted);
+      font-style: italic;
+    }
+
+    .utterance-meta {
+      display: flex;
+      gap: 10px;
+      font-size: 0.72rem;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .coach-panel {
+      display: none;
+    }
+
+    .coach-panel.visible {
+      display: block;
+    }
+
+    .coach-body {
+      padding: 14px 20px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .coach-note {
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--accent-soft);
+      border: 1px solid #bfdbfe;
+      font-size: 0.86rem;
+    }
+
+    .empty-state {
+      padding: 40px 24px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; padding: 0 14px 24px; }
+      .signals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .topbar { padding: 12px 14px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>Aicaller</h1>
+      <span class="brand-sub">Live Call Operator Console</span>
+    </div>
+    <div class="topbar-status">
+      <span id="ws-status-chip" class="status-chip disconnected">
+        <span class="status-dot"></span>
+        <span id="ws-status-text">Disconnected</span>
+      </span>
+      <span id="ready-status-chip" class="status-chip">
+        <span id="ready-status-text">Checking readiness…</span>
+      </span>
+      <button id="refresh-btn" type="button">Refresh</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="panel" aria-label="Active calls">
+      <div class="panel-header">
+        <h2 class="panel-title">Calls</h2>
+        <span id="active-count" class="count-badge">0 active</span>
+      </div>
+      <ul id="call-list" class="call-list"></ul>
+      <div id="empty-calls" class="empty-state">No active calls yet. Connected AgentStream sessions appear here automatically.</div>
+    </aside>
+
+    <section class="workspace" aria-label="Selected call details">
+      <div id="error-banner" class="error-banner" role="alert">
+        <span id="error-banner-text"></span>
+        <button id="dismiss-error-btn" type="button">Dismiss</button>
+      </div>
+
+      <article id="detail-panel" class="panel" hidden>
+        <div class="call-header">
+          <div class="identity">
+            <h2 id="detail-caller">Unknown caller</h2>
+            <div id="detail-meta" class="identity-sub"></div>
+          </div>
+          <div class="controls">
+            <button id="takeover-btn" class="primary" type="button">Takeover</button>
+            <div class="segmented" role="group" aria-label="Whisper and coaching mode">
+              <button id="coach-off-btn" type="button" data-mode="OFF">Off</button>
+              <button id="coach-listen-btn" type="button" data-mode="LISTEN_ONLY">Listen</button>
+              <button id="coach-whisper-btn" type="button" data-mode="WHISPER">Whisper</button>
+            </div>
+            <button id="mute-btn" type="button">Mic muted</button>
+            <button id="end-btn" class="danger" type="button">End Call</button>
+          </div>
+        </div>
+
+        <div class="signals">
+          <div class="signal-card">
+            <div class="signal-label"><span>Intent</span><span id="signal-action">—</span></div>
+            <div id="signal-intent" class="signal-value">UNKNOWN</div>
+          </div>
+          <div class="signal-card">
+            <div class="signal-label"><span>Urgency</span><span id="signal-urgency-pct">0%</span></div>
+            <div class="meter"><div id="signal-urgency-bar" class="meter-fill urgency"></div></div>
+          </div>
+          <div class="signal-card">
+            <div class="signal-label"><span>Spam</span><span id="signal-spam-pct">0%</span></div>
+            <div class="meter"><div id="signal-spam-bar" class="meter-fill spam"></div></div>
+          </div>
+          <div class="signal-card">
+            <div class="signal-label"><span>Human Request</span><span id="signal-human-pct">0%</span></div>
+            <div class="meter"><div id="signal-human-bar" class="meter-fill human"></div></div>
+          </div>
+        </div>
+      </article>
+
+      <article id="no-selection-panel" class="panel">
+        <div class="empty-state">Select a call from the queue to monitor its live transcript, signals, and controls.</div>
+      </article>
+
+      <article id="transcript-panel" class="panel" hidden>
+        <div class="panel-header">
+          <h2 class="panel-title">Live Transcript</h2>
+          <span id="transcript-count" class="count-badge">0 entries</span>
+        </div>
+        <div id="transcript-body" class="transcript-body"></div>
+      </article>
+
+      <article id="coach-panel" class="panel coach-panel">
+        <div class="panel-header">
+          <h2 class="panel-title">Private Coach Channel</h2>
+          <span class="count-badge">Human-only · Isolated from caller</span>
+        </div>
+        <div id="coach-body" class="coach-body"></div>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      let calls = [];
+      let selectedCallId = null;
+      let socket = null;
+      let reconnectTimer = null;
+
+      const wsChip = document.getElementById("ws-status-chip");
+      const wsText = document.getElementById("ws-status-text");
+      const readyText = document.getElementById("ready-status-text");
+      const activeCount = document.getElementById("active-count");
+      const callList = document.getElementById("call-list");
+      const emptyCalls = document.getElementById("empty-calls");
+      const errorBanner = document.getElementById("error-banner");
+      const errorText = document.getElementById("error-banner-text");
+      const detailPanel = document.getElementById("detail-panel");
+      const noSelectionPanel = document.getElementById("no-selection-panel");
+      const transcriptPanel = document.getElementById("transcript-panel");
+      const transcriptBody = document.getElementById("transcript-body");
+      const transcriptCount = document.getElementById("transcript-count");
+      const coachPanel = document.getElementById("coach-panel");
+      const coachBody = document.getElementById("coach-body");
+      const muteBtn = document.getElementById("mute-btn");
+      const takeoverBtn = document.getElementById("takeover-btn");
+      const endBtn = document.getElementById("end-btn");
+      const modeButtons = Array.from(document.querySelectorAll("[data-mode]"));
+
+      function setWsStatus(state, label) {
+        wsChip.className = "status-chip " + state;
+        wsText.textContent = label;
+      }
+
+      function showError(message) {
+        errorText.textContent = message;
+        errorBanner.classList.add("visible");
+      }
+
+      function clearError() {
+        errorText.textContent = "";
+        errorBanner.classList.remove("visible");
+      }
+
+      function pct(score) {
+        return Math.round(Math.max(0, Math.min(1, Number(score || 0))) * 100) + "%";
+      }
+
+      function selectedCall() {
+        return calls.find((c) => c.call_id === selectedCallId) || null;
+      }
+
+      function renderCallList() {
+        callList.textContent = "";
+        emptyCalls.hidden = calls.length > 0;
+        const active = calls.filter((c) => c.state !== "CALL_ENDED" && c.state !== "POST_PROCESSING").length;
+        activeCount.textContent = active + " active";
+
+        calls.forEach((call) => {
+          const li = document.createElement("li");
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "call-item" + (call.call_id === selectedCallId ? " active" : "");
+          btn.addEventListener("click", () => {
+            selectedCallId = call.call_id;
+            render();
+          });
+
+          const top = document.createElement("div");
+          top.className = "call-item-top";
+          const name = document.createElement("span");
+          name.className = "caller-name";
+          name.textContent = call.caller_label || call.caller_number || "Unknown caller";
+          const pill = document.createElement("span");
+          pill.className = "state-pill " + call.state;
+          pill.textContent = call.state.replaceAll("_", " ");
+          top.append(name, pill);
+
+          const meta = document.createElement("div");
+          meta.className = "call-meta";
+          const idSpan = document.createElement("span");
+          idSpan.textContent = call.call_id;
+          const sigSpan = document.createElement("span");
+          sigSpan.textContent = call.signals.intent + " · U " + pct(call.signals.urgency_score);
+          meta.append(idSpan, sigSpan);
+
+          btn.append(top, meta);
+          li.appendChild(btn);
+          callList.appendChild(li);
+        });
+      }
+
+      function renderDetail() {
+        const call = selectedCall();
+        if (!call) {
+          detailPanel.hidden = true;
+          transcriptPanel.hidden = true;
+          coachPanel.classList.remove("visible");
+          noSelectionPanel.hidden = false;
+          return;
+        }
+
+        noSelectionPanel.hidden = true;
+        detailPanel.hidden = false;
+        transcriptPanel.hidden = false;
+
+        document.getElementById("detail-caller").textContent =
+          call.caller_label || call.caller_number || "Unknown caller";
+        document.getElementById("detail-meta").textContent =
+          call.call_id + " · " + call.state + " · " + call.connection_status +
+          (call.stream_sid ? " · " + call.stream_sid : "");
+
+        document.getElementById("signal-intent").textContent = call.signals.intent;
+        document.getElementById("signal-action").textContent = call.signals.routing_action;
+        document.getElementById("signal-urgency-pct").textContent = pct(call.signals.urgency_score);
+        document.getElementById("signal-spam-pct").textContent = pct(call.signals.spam_score);
+        document.getElementById("signal-human-pct").textContent = pct(call.signals.human_request_score);
+        document.getElementById("signal-urgency-bar").style.width = pct(call.signals.urgency_score);
+        document.getElementById("signal-spam-bar").style.width = pct(call.signals.spam_score);
+        document.getElementById("signal-human-bar").style.width = pct(call.signals.human_request_score);
+
+        const ended = call.state === "CALL_ENDED" || call.state === "POST_PROCESSING";
+        takeoverBtn.disabled = ended;
+        endBtn.disabled = ended;
+        modeButtons.forEach((btn) => {
+          btn.disabled = ended;
+          btn.classList.toggle("selected", btn.dataset.mode === call.coach.mode);
+        });
+        muteBtn.disabled = ended || call.coach.mode === "OFF";
+        muteBtn.textContent = call.coach.human_to_caller_muted ? "Mic muted" : "Mic live";
+
+        if (call.last_error) {
+          showError(call.last_error);
+        }
+
+        transcriptBody.textContent = "";
+        transcriptCount.textContent = call.transcript.length + " entries";
+        if (call.transcript.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "empty-state";
+          empty.textContent = "Waiting for live transcript utterances…";
+          transcriptBody.appendChild(empty);
+        } else {
+          call.transcript.forEach((entry) => {
+            const box = document.createElement("div");
+            box.className = "utterance" + (entry.is_final ? "" : " partial");
+            const meta = document.createElement("div");
+            meta.className = "utterance-meta";
+            meta.textContent =
+              "#" + entry.sequence + " · " + (entry.is_final ? "FINAL" : "PARTIAL") +
+              (entry.language ? " · " + entry.language : "");
+            const body = document.createElement("div");
+            body.textContent = entry.text;
+            box.append(meta, body);
+            transcriptBody.appendChild(box);
+          });
+          transcriptBody.scrollTop = transcriptBody.scrollHeight;
+        }
+
+        const showCoach = call.coach.mode === "WHISPER" || call.coach.suggestions.length > 0;
+        coachPanel.classList.toggle("visible", showCoach);
+        coachBody.textContent = "";
+        if (call.coach.suggestions.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "empty-state";
+          empty.textContent = "No private coaching suggestions yet.";
+          coachBody.appendChild(empty);
+        } else {
+          call.coach.suggestions.forEach((text) => {
+            const note = document.createElement("div");
+            note.className = "coach-note";
+            note.textContent = text;
+            coachBody.appendChild(note);
+          });
+        }
+      }
+
+      function render() {
+        if (!selectedCallId && calls.length > 0) {
+          selectedCallId = calls[0].call_id;
+        }
+        renderCallList();
+        renderDetail();
+      }
+
+      function applySnapshot(payload) {
+        calls = Array.isArray(payload.calls) ? payload.calls : [];
+        if (selectedCallId && !calls.some((c) => c.call_id === selectedCallId)) {
+          selectedCallId = calls.length > 0 ? calls[0].call_id : null;
+        }
+        render();
+      }
+
+      async function fetchJson(url, options) {
+        const res = await fetch(url, options);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.detail || ("Request failed (" + res.status + ")"));
+        }
+        return data;
+      }
+
+      async function refreshCalls() {
+        try {
+          applySnapshot(await fetchJson("/api/dashboard/calls"));
+        } catch (err) {
+          showError(err.message);
+        }
+      }
+
+      async function refreshReadiness() {
+        try {
+          const data = await fetchJson("/api/ready");
+          const esc = data.checks && data.checks.exotel_human_escalation;
+          readyText.textContent = data.status === "ready"
+            ? "Ready · bridge " + esc
+            : "Degraded · auth unset";
+        } catch (_) {
+          readyText.textContent = "Readiness unavailable";
+        }
+      }
+
+      function connectWs() {
+        if (reconnectTimer) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
+        const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+        setWsStatus("reconnecting", "Connecting…");
+        socket = new WebSocket(proto + "//" + window.location.host + "/api/dashboard/ws");
+        socket.onopen = () => setWsStatus("connected", "Live");
+        socket.onmessage = (evt) => {
+          try {
+            const payload = JSON.parse(evt.data);
+            if (payload.type === "dashboard.snapshot") {
+              applySnapshot(payload);
+            }
+          } catch (_) {
+            showError("Received malformed dashboard update");
+          }
+        };
+        socket.onclose = () => {
+          setWsStatus("disconnected", "Disconnected");
+          reconnectTimer = setTimeout(connectWs, 2500);
+        };
+        socket.onerror = () => setWsStatus("reconnecting", "Reconnecting…");
+      }
+
+      document.getElementById("refresh-btn").addEventListener("click", () => {
+        clearError();
+        refreshCalls();
+        refreshReadiness();
+      });
+
+      document.getElementById("dismiss-error-btn").addEventListener("click", clearError);
+
+      takeoverBtn.addEventListener("click", async () => {
+        const call = selectedCall();
+        if (!call) return;
+        clearError();
+        try {
+          await fetchJson("/api/dashboard/calls/" + encodeURIComponent(call.call_id) + "/takeover", {
+            method: "POST",
+          });
+        } catch (err) {
+          showError(err.message);
+        }
+      });
+
+      modeButtons.forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const call = selectedCall();
+          if (!call) return;
+          clearError();
+          try {
+            await fetchJson("/api/dashboard/calls/" + encodeURIComponent(call.call_id) + "/whisper", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ mode: btn.dataset.mode }),
+            });
+          } catch (err) {
+            showError(err.message);
+          }
+        });
+      });
+
+      muteBtn.addEventListener("click", async () => {
+        const call = selectedCall();
+        if (!call) return;
+        clearError();
+        try {
+          await fetchJson("/api/dashboard/calls/" + encodeURIComponent(call.call_id) + "/whisper", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              mode: call.coach.mode,
+              human_to_caller_muted: !call.coach.human_to_caller_muted,
+            }),
+          });
+        } catch (err) {
+          showError(err.message);
+        }
+      });
+
+      endBtn.addEventListener("click", async () => {
+        const call = selectedCall();
+        if (!call) return;
+        clearError();
+        try {
+          await fetchJson("/api/dashboard/calls/" + encodeURIComponent(call.call_id) + "/end", {
+            method: "POST",
+          });
+        } catch (err) {
+          showError(err.message);
+        }
+      });
+
+      refreshCalls();
+      refreshReadiness();
+      connectWs();
+    })();
+  </script>
+</body>
+</html>

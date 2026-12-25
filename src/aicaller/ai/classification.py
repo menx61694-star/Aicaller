@@ -74,6 +74,22 @@ class CallerClassifier:
     def __init__(self, thresholds: ClassificationThresholds | None = None) -> None:
         self.thresholds = thresholds or ClassificationThresholds()
 
+    @staticmethod
+    def _iter_phrase_spans(normalized: str, phrase: str):
+        folded = phrase.casefold()
+        if folded.isascii():
+            pattern = re.compile(rf"(?<![a-z0-9_]){re.escape(folded)}(?![a-z0-9_])")
+            for match in pattern.finditer(normalized):
+                yield match.start(), match.end()
+            return
+        start = 0
+        while True:
+            index = normalized.find(folded, start)
+            if index < 0:
+                return
+            yield index, index + len(folded)
+            start = index + 1
+
     @classmethod
     def _has_phrase(
         cls,
@@ -84,12 +100,7 @@ class CallerClassifier:
     ) -> bool:
         normalized = " ".join(text.casefold().split())
         for phrase in phrases:
-            start = 0
-            while True:
-                index = normalized.find(phrase.casefold(), start)
-                if index < 0:
-                    break
-                end = index + len(phrase)
+            for index, end in cls._iter_phrase_spans(normalized, phrase):
                 if not negation_sensitive:
                     return True
                 before = normalized[max(0, index - 14) : index]
@@ -110,7 +121,6 @@ class CallerClassifier:
                     and not corrected
                 ):
                     return True
-                start = index + 1
         return False
 
     @classmethod

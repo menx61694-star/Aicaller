@@ -31,6 +31,7 @@
 - Latest verified code workflow: https://github.com/menx61694-star/Aicaller/actions/runs/38431909027
 - Workflow #223 passed on commit `62e0087ffd0a5c9ff708999b50a1e214348d5697`: **250 tests passed**, one third-party deprecation warning, and `ruff check .` passed. Added call-end transition coverage and verified AgentStream STOP now leaves the call in `CALL_ENDED`.
 - Latest lifecycle regression workflow: https://github.com/menx61694-star/Aicaller/actions/runs/38435976523
+- Local hardening pass (pending push/CI): fixed `ruff` `BLE001` in `scripts/openai_realtime_smoke.py` by narrowing caught errors to `(OpenAIRealtimeTransportError, OSError)` with guarded close; hardened AgentStream WebSocket error/cleanup paths and worker-failure propagation; returned HTTP `400` on malformed webhook payloads and made duplicate `INCOMING_CALL` webhooks idempotent; guarded transport close errors during failed initialization; switched ASCII phrase matching in `CallerClassifier` to word boundaries to eliminate substring false positives (`management`/`agent`, `accidentally`/`accident`, `hospitality`/`hospital`, `humanity`/`human`); bounded `UtteranceBuffer` with `max_frames` flush and cross-stream checks; unified webhook and AgentStream routes on a shared `CallService` factory (`src/aicaller/services/runtime.py`) with optional PostgreSQL wiring via `DATABASE_URL`; and added a sanitized `/api/ready` endpoint. Locally verified: **269 passed**, one third-party Starlette/httpx deprecation warning, and `ruff check .` passed.
 
 ## Limits / remaining work
 

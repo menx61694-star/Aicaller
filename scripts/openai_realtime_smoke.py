@@ -7,9 +7,11 @@ from __future__ import annotations
 import asyncio
 import os
 import sys
+from contextlib import suppress
 
 from aicaller.ai.openai_realtime_transport import (
     OpenAIRealtimeTranscriptionTransport,
+    OpenAIRealtimeTransportError,
 )
 
 
@@ -24,14 +26,15 @@ async def main() -> int:
         transport = await OpenAIRealtimeTranscriptionTransport.connect(api_key)
         print("PASS: OpenAI Realtime session created and transcription configuration accepted.")
         return 0
-    except Exception as exc:
+    except (OpenAIRealtimeTransportError, OSError) as exc:
         # Do not print exception text: provider responses can contain sensitive details.
         print(f"FAIL: Realtime handshake failed ({type(exc).__name__}).")
         return 1
     finally:
         if transport is not None:
-            await transport.close()
-            print("PASS: Realtime WebSocket closed cleanly.")
+            with suppress(OSError, RuntimeError):
+                await transport.close()
+                print("PASS: Realtime WebSocket closed cleanly.")
 
 
 if __name__ == "__main__":
