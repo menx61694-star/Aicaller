@@ -35,7 +35,7 @@ class UtteranceBuffer:
         self._started_at_ms: int | None = None
 
     def process(self, frame: NormalizedAudioFrame, vad: VADResult) -> AudioUtterance | None:
-        if vad.speech_started:
+        if vad.speech_started or (vad.is_speech and not self._active):
             self._frames = []
             self._active = True
             self._stream_sid = frame.stream_sid
