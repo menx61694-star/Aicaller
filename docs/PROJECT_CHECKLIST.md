@@ -236,40 +236,40 @@
 - [ ] Phase 14 completion audit — `docs/PHASE_14_PROGRESS_AUDIT.md` created; push/CI and live FCM/Telegram/SMS delivery checks remain pending
 
 ## Phase 15 — Calendar / CRM
-- [ ] Structured action schema
-- [ ] User confirmation
-- [ ] Calendar integration
-- [ ] CRM integration
-- [ ] Permission boundaries
-- [ ] Failure handling
-- [ ] Phase 15 tests
-- [ ] Phase 15 completion audit
+- [x] Structured action schema — strict Pydantic `CalendarEventAction` / `CRMNoteAction` (`extra="forbid"`, `requires_confirmation=True`) validated locally (pending push/CI)
+- [x] User confirmation — `ExternalActionExecutor` blocks external actions without matching approved `ActionConfirmation`
+- [ ] Calendar integration — `CalendarAdapter` protocol and `FailClosedCalendarAdapter` implemented; live OAuth/provider adapter pending credentials
+- [ ] CRM integration — `CRMAdapter` protocol and `FailClosedCRMAdapter` implemented; live provider adapter pending credentials
+- [x] Permission boundaries — enforces `calls:control` RBAC permission, target allowlist, and duplicate action suppression
+- [x] Failure handling — catches provider/network errors and returns sanitized error class names without retrying unapproved side effects
+- [x] Phase 15 tests — `tests/test_integrations.py` passes locally (351 total passed, Ruff clean; pending push/CI)
+- [ ] Phase 15 completion audit — `docs/PHASE_15_PROGRESS_AUDIT.md` created; push/CI and live Calendar/CRM verification remain pending
 
 ## Phase 16 — Failure Recovery
-- [ ] STT retry
-- [ ] LLM retry
-- [ ] TTS retry
-- [ ] Telephony failure path
-- [ ] Network disconnect
-- [ ] WebSocket reconnect
-- [ ] Provider failure
-- [ ] Human fallback
-- [ ] Voicemail fallback
-- [ ] Safe termination
-- [ ] Phase 16 tests
-- [ ] Phase 16 completion audit
+- [x] STT retry — `decide_stt_failure` retries within budget then falls back to human/voicemail/safe termination (pending push/CI)
+- [x] LLM retry — `decide_llm_failure` retries within budget then returns deterministic fallback phrase
+- [x] TTS retry — `decide_tts_failure` retries within budget then switches to fallback voice or human/voicemail fallback
+- [x] Telephony failure path — `decide_telephony_failure` routes cleanly to safe termination
+- [x] Network disconnect — `decide_network_disconnect` routes to configured human/voicemail/safe termination fallback
+- [x] WebSocket reconnect — `decide_ws_disconnect` enforces `TimeoutBudgets.ws_reconnect_max_attempts` with exponential backoff
+- [x] Provider failure — `decide_provider_failure` applies configured fallback hierarchy
+- [x] Human fallback — prioritized when `human_available=True`
+- [x] Voicemail fallback — used when human is unavailable and `voicemail_available=True`
+- [x] Safe termination — `safe_terminate` transitions active or failed calls to `CALL_ENDED` idempotently
+- [x] Phase 16 tests — `tests/test_failure_recovery.py` passes locally (351 total passed, Ruff clean; pending push/CI)
+- [ ] Phase 16 completion audit — `docs/PHASE_16_PROGRESS_AUDIT.md` created; push/CI and live chaos/reconnect verification remain pending
 
 ## Phase 17 — Observability
-- [ ] Call correlation IDs
-- [ ] Structured events
-- [ ] Metrics
-- [ ] Logs
-- [ ] Error tracking
-- [ ] Latency tracing
-- [ ] Takeover metrics
-- [ ] Failure metrics
-- [ ] Phase 17 tests
-- [ ] Phase 17 completion audit
+- [x] Call correlation IDs — `generate_correlation_id` and `CorrelationContext` link events, spans, and errors (pending push/CI)
+- [x] Structured events — `TelemetryEvent.to_json()` emits compact JSON with `redact_secrets` applied to all string fields
+- [x] Metrics — `MetricsRegistry` tracks labeled counters, gauges, and bounded latency percentiles (`min`/`p50`/`p95`/`max`)
+- [x] Logs — redacted structured event recording in `ObservabilityRecorder.emit`
+- [x] Error tracking — `ErrorTracker` protocol and bounded `InMemoryErrorTracker` capture sanitized error classes only
+- [x] Latency tracing — `LatencySpan` context manager records monotonic ms durations and auto-captures exceptions
+- [x] Takeover metrics — `MetricsRegistry.record_takeover` tracks outcomes and durations
+- [x] Failure metrics — `MetricsRegistry.record_failure` tracks counts by component and error class
+- [x] Phase 17 tests — `tests/test_observability.py` passes locally (351 total passed, Ruff clean; pending push/CI)
+- [ ] Phase 17 completion audit — `docs/PHASE_17_PROGRESS_AUDIT.md` created; push/CI and production telemetry sink wiring remain pending
 
 ## Phase 18 — Latency & Cost
 - [ ] STT latency
