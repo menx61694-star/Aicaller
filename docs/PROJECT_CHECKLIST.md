@@ -216,14 +216,14 @@
 - [ ] Phase 12 completion audit — `docs/PHASE_12_PROGRESS_AUDIT.md` created; push/CI, S3/KMS adapter, and DB persistence remain pending
 
 ## Phase 13 — Post-call AI
-- [ ] Transcript finalization
-- [ ] Summary
-- [ ] Intent
-- [ ] Urgency
-- [ ] Action extraction
-- [ ] Structured output validation
-- [ ] Phase 13 tests
-- [ ] Phase 13 completion audit
+- [x] Transcript finalization — `finalize_transcript` / `finalize_stored_transcript` enforce monotonic order, strip blanks, redact sensitive disclosures, and flag injection (pending push/CI)
+- [x] Summary — deterministic redacted summary generated in `PostCallAnalyzer._build_summary`; live LLM summarization pending
+- [x] Intent — reuses `CallerClassifier` to populate `PostCallAnalysis.intent`
+- [x] Urgency — computes `urgency_score` and `is_urgent` against configured classifier thresholds
+- [x] Action extraction — extracts `CALLBACK`, `SCHEDULE_MEETING`, `SEND_DETAILS`, `ESCALATE_HUMAN`, and `BLOCK_REVIEW` with `requires_confirmation=True`
+- [x] Structured output validation — strict frozen Pydantic `PostCallAnalysis` / `ExtractedAction` (`extra="forbid"`) enforced on deterministic and LLM outputs
+- [x] Phase 13 tests — `tests/test_post_call_ai.py` passes locally (335 total passed, Ruff clean; pending push/CI)
+- [ ] Phase 13 completion audit — `docs/PHASE_13_PROGRESS_AUDIT.md` created; push/CI and live LLM evaluation remain pending
 
 ## Phase 14 — Notifications
 - [ ] Android notification
