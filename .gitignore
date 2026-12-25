@@ -12,3 +12,8 @@ build/
 *.egg-info/
 .idea/
 .vscode/
+artifacts/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
