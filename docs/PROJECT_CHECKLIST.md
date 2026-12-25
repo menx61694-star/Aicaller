@@ -226,14 +226,14 @@
 - [ ] Phase 13 completion audit — `docs/PHASE_13_PROGRESS_AUDIT.md` created; push/CI and live LLM evaluation remain pending
 
 ## Phase 14 — Notifications
-- [ ] Android notification
-- [ ] FCM
-- [ ] Optional Telegram
-- [ ] Optional SMS
-- [ ] Notification preferences
-- [ ] Notification failure handling
-- [ ] Phase 14 tests
-- [ ] Phase 14 completion audit
+- [x] Android notification — `build_android_notification` builds urgency-aware channels, priority, deep link, and sanitized metadata (pending push/CI)
+- [x] FCM — `build_fcm_message` builds HTTP v1 envelopes; `FCMNotificationAdapter` fails closed until Firebase credentials/transport are configured
+- [x] Optional Telegram — `TelegramNotificationAdapter` boundary implemented fail-closed pending bot token and chat ID
+- [x] Optional SMS — `SMSNotificationAdapter` boundary implemented fail-closed pending SMS provider credentials
+- [x] Notification preferences — `NotificationPreferences` handles enabled channels, spam opt-in, quiet hours with urgent bypass, retries, and redaction
+- [x] Notification failure handling — `NotificationDispatcher` enforces bounded retries, isolates failures across channels, and records only error class names
+- [x] Phase 14 tests — `tests/test_notifications.py` passes locally (340 total passed, Ruff clean; pending push/CI)
+- [ ] Phase 14 completion audit — `docs/PHASE_14_PROGRESS_AUDIT.md` created; push/CI and live FCM/Telegram/SMS delivery checks remain pending
 
 ## Phase 15 — Calendar / CRM
 - [ ] Structured action schema
